@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مسجّل بيانات نعاس السائق</title>
+<meta name="description" content="تطبيق هاتف لتسجيل بيانات مشروع كشف نعاس السائق وفق بروتوكول ثابت، مع ملف أوقات وتصنيفات لكل جلسة.">
+<meta name="theme-color" content="#0e5e6f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ====== 1. بيانات الجلسة / Session setup ====== -->
+<section id="v-setup" class="view">
+  <header class="bar">
+    <h1>مسجّل بيانات نعاس السائق</h1>
+    <p class="sub">Driver Drowsiness Data Recorder</p>
+  </header>
+  <div class="wrap">
+    <form id="f-setup" class="card" novalidate>
+      <h2>بيانات الجلسة</h2>
+
+      <label class="fld">رمز المتطوع (من جدول المشرف)
+        <input id="s-pid" placeholder="P01" autocomplete="off" autocapitalize="characters" dir="ltr" inputmode="text">
+        <span class="err" id="e-pid"></span>
+      </label>
+
+      <fieldset class="fld">
+        <legend>الظرف</legend>
+        <div class="choices" id="s-cond">
+          <label class="choice"><input type="radio" name="cond" value="A" checked><b>A</b><span>إضاءة نهارية، دون نظارة</span></label>
+          <label class="choice"><input type="radio" name="cond" value="B"><b>B</b><span>إضاءة ضعيفة أو ليلية</span></label>
+          <label class="choice"><input type="radio" name="cond" value="C"><b>C</b><span>بنظارة طبية أو شمسية</span></label>
+          <label class="choice opt"><input type="radio" name="cond" value="R"><b>R</b><span>نعاس حقيقي أمام حاسوب (اختياري)</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="fld" id="w-glasses" hidden>
+        <legend>نوع النظارة</legend>
+        <div class="seg">
+          <label><input type="radio" name="glasses" value="medical" checked><span>طبية</span></label>
+          <label><input type="radio" name="glasses" value="sun"><span>شمسية</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="fld" id="w-place">
+        <legend>المكان</legend>
+        <div class="seg">
+          <label><input type="radio" name="place" value="car" checked><span>سيارة متوقفة</span></label>
+          <label><input type="radio" name="place" value="desk"><span>مكتب أو حاسوب</span></label>
+        </div>
+      </fieldset>
+
+      <label class="fld">اسم الطالب المسجِّل
+        <input id="s-recorder" placeholder="مثلاً: علي جاسم" autocomplete="name">
+        <span class="err" id="e-recorder"></span>
+      </label>
+
+      <label class="check"><input type="checkbox" id="s-consent"><span>وقّع المتطوع استمارة الموافقة قبل التسجيل</span></label>
+      <span class="err" id="e-consent"></span>
+
+      <label class="check muted"><input type="checkbox" id="s-practice"><span>وضع التجربة: جلسة قصيرة (دقيقة واحدة) للتدريب فقط</span></label>
+
+      <button type="submit" class="btn primary big">التالي: فحص الكاميرا</button>
+    </form>
+
+    <div class="card">
+      <h2>الجلسات المسجلة على هذا الهاتف</h2>
+      <p class="muted small" id="log-summary"></p>
+      <ul class="log" id="log-list"></ul>
+    </div>
+    <p class="foot">لا يُرسل التطبيق أي شيء إلى الإنترنت. يبقى الفيديو على الهاتف حتى تحفظه أنت.</p>
+  </div>
+</section>
+
+<!-- ====== 2. فحص الكاميرا / Camera check ====== -->
+<section id="v-check" class="view" hidden>
+  <header class="bar slim">
+    <button class="back" data-go="setup" aria-label="رجوع">→</button>
+    <div><h1>فحص الكاميرا</h1><p class="sub" id="c-title"></p></div>
+  </header>
+  <div class="wrap">
+    <div class="stage">
+      <video id="c-video" class="mirror" playsinline muted autoplay></video>
+      <svg class="guide" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="50" cy="46" rx="21" ry="30"/></svg>
+      <p class="stage-msg" id="c-msg">جارٍ تشغيل الكاميرا…</p>
+    </div>
+    <div class="chips">
+      <div class="chip" id="k-light"><b>الإضاءة</b><span>—</span></div>
+      <div class="chip" id="k-back"><b>الضوء الخلفي</b><span>—</span></div>
+      <div class="chip" id="k-face" hidden><b>الوجه</b><span>—</span></div>
+      <div class="chip" id="k-res"><b>الدقة</b><span dir="ltr">—</span></div>
+    </div>
+    <div class="card tight">
+      <h2>قبل البدء</h2>
+      <ol class="steps">
+        <li>ضع الوجه داخل الإطار البيضوي، والهاتف أسفل مستوى العينين قليلاً، على بعد 50–70 سم.</li>
+        <li>ارفع صوت الهاتف، ثم اضغط «جرّب الأصوات» واشرح للمتطوع معناها.</li>
+        <li>بعد البدء لا تلمس الهاتف، ولا تتكلم مع المتطوع، وابقَ خارج الصورة.</li>
+      </ol>
+      <div class="cues">
+        <div><span class="dot hi"></span><b>صفارة عالية واحدة</b> = نفّذ الحركة الآن</div>
+        <div><span class="dot lo"></span><b>صفارتان منخفضتان</b> = افتح عينيك وارجع طبيعياً</div>
+      </div>
+      <button class="btn" id="b-sounds" type="button">🔊 جرّب الأصوات</button>
+    </div>
+    <p class="warn" id="c-warn" hidden></p>
+    <button class="btn primary big" id="b-start" type="button" disabled>ابدأ التسجيل</button>
+  </div>
+</section>
+
+<!-- ====== 3. مقياس النعاس / KSS ====== -->
+<section id="v-kss" class="view" hidden>
+  <header class="bar slim"><div><h1 id="kss-title">كيف تشعر الآن؟</h1><p class="sub">Karolinska Sleepiness Scale (KSS)</p></div></header>
+  <div class="wrap">
+    <p class="muted">يختار المتطوع الرقم الذي يصف حاله في آخر 5 دقائق.</p>
+    <div class="kss" id="kss-list"></div>
+  </div>
+</section>
+
+<!-- ====== 4. التسجيل / Recording ====== -->
+<section id="v-rec" class="view rec" hidden>
+  <div class="rec-top">
+    <span class="rec-dot"></span><span id="r-time">0:00</span>
+    <span class="grow"></span>
+    <span id="r-prog"></span>
+  </div>
+  <div class="stage small">
+    <video id="r-video" class="mirror" playsinline muted autoplay></video>
+  </div>
+  <div class="panel" id="r-panel">
+    <p class="p-kicker" id="r-kicker"></p>
+    <p class="p-main" id="r-main"></p>
+    <p class="p-how" id="r-how"></p>
+    <div class="p-count" id="r-count"></div>
+    <div class="p-bar"><i id="r-bar"></i></div>
+  </div>
+  <div class="rec-actions">
+    <button class="btn ghost" id="b-mark" type="button" hidden>📍 علامة</button>
+    <button class="btn danger" id="b-stop" type="button">إيقاف</button>
+  </div>
+</section>
+
+<!-- ====== 5. الحفظ / Save ====== -->
+<section id="v-done" class="view" hidden>
+  <header class="bar slim"><div><h1 id="d-title">اكتمل التسجيل</h1><p class="sub" id="d-sub"></p></div></header>
+  <div class="wrap">
+    <div class="card">
+      <p class="warn" id="d-warn" hidden></p>
+      <dl class="sum" id="d-sum"></dl>
+      <p class="strong">احفظ الملفين قبل أي جلسة جديدة. يضيع التسجيل إذا أُغلقت الصفحة.</p>
+      <button class="btn primary big" id="b-save-video" type="button">1. حفظ الفيديو</button>
+      <button class="btn primary big" id="b-save-json" type="button">2. حفظ ملف الأوقات</button>
+      <button class="btn" id="b-share" type="button" hidden>مشاركة الملفين (Google Drive)</button>
+      <p class="muted small">الملفان يُحفظان في مجلد التنزيلات (Downloads). ارفعهما معاً إلى مجلد الفريق على Google Drive ولا تغيّر اسميهما.</p>
+    </div>
+    <button class="btn big" id="b-next" type="button"></button>
+    <button class="btn ghost" id="b-new" type="button">متطوع جديد</button>
+  </div>
+</section>
+
+<script src="app.js"></script>
+</body>
+</html>
